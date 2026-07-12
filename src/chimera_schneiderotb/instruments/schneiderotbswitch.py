@@ -1,55 +1,48 @@
+# SPDX-FileCopyrightText: 2015-present William Schoenell <wschoenell@gmail.com>
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Switch driver for Schneider Advantys OTB I/O modules over Modbus/TCP."""
+
 from chimera.core.chimeraobject import ChimeraObject
-from chimera.interfaces.fan import Fan
-from chimera.interfaces.lamp import Lamp
 from chimera.interfaces.switch import Switch
-from pymodbus.client.sync import ModbusTcpClient
+from pymodbus.client import ModbusTcpClient
 
 
 class SchneiderOTBSwitch(ChimeraObject, Switch):
-    __config__ = {"device": None,
-                  "output": 6,  # Which output to switch on/off
-                  "switch_timeout": None,  # Maximum number of seconds to wait for state change
-                  }
+    __config__ = {
+        "device": None,
+        "output": 6,  # which output bit to switch on/off
+        "switch_timeout": None,  # max seconds to wait for a state change
+    }
 
     def __init__(self):
-        super(SchneiderOTBSwitch, self).__init__()
+        super().__init__()
+        self.client = None
 
     def __start__(self):
         self.client = ModbusTcpClient(self["device"])
 
-    def _getOTBstate(self):
-        return self.client.read_holding_registers(100).getRegister(0)
+    def _get_otb_state(self):
+        return self.client.read_holding_registers(100).registers[0]
 
-    def _setOTBstate(self, state):
+    def _set_otb_state(self, state):
         self.client.write_register(100, state)
         return True
 
-    def switchOn(self):
-        if not self.isSwitchedOn():
-            if self._setOTBstate(self._getOTBstate() + (1 << self['output'])):
-                self.switchedOn()
-                return True
-            else:
-                return False
+    def switch_on(self):
+        if self.is_switched_on():
+            return True
+        if self._set_otb_state(self._get_otb_state() + (1 << self["output"])):
+            self.switched_on()
+            return True
+        return False
 
-    def switchOff(self):
-        if self.isSwitchedOn():
-            if self._setOTBstate(self._getOTBstate() - (1 << self['output'])):
-                self.switchedOff()
-                return True
-            else:
-                return False
+    def switch_off(self):
+        if not self.is_switched_on():
+            return True
+        if self._set_otb_state(self._get_otb_state() - (1 << self["output"])):
+            self.switched_off()
+            return True
+        return False
 
-    def isSwitchedOn(self):
-        return self._getOTBstate() & 1 << self['output'] != 0
-
-
-if __name__ == '__main__':
-    s = SchneiderOTBSwitch()
-    print 'Switched on?', s.isSwitchedOn()
-    print 'Switching on.'
-    s.switchOn()
-    print 'Switched on?', s.isSwitchedOn()
-    print 'Switching off.'
-    s.switchOff()
-    print 'Switched on?', s.isSwitchedOn()
+    def is_switched_on(self):
+        return self._get_otb_state() & (1 << self["output"]) != 0
