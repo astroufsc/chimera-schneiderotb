@@ -25,12 +25,19 @@ Add the following to your `chimera.config` file:
 instruments:
     - name: switch
       type: SchneiderOTBSwitch
-      device: 192.168.1.20
+      device: 192.168.1.20   # required
       output: 6
+      unit_id: 0             # Modbus unit id (default 0)
 ```
+
+`unit_id` defaults to 0, which is what the Python 2 version of this plugin
+sent. pymodbus 3.7 and later send 1 unless told otherwise. A Modbus exception
+reply raises a `ChimeraException` that names the unit and the register.
 
 `SchneiderOTBLamp` (calibration lamp) and `SchneiderOTBFan` reuse the same
 switch driver; configure them the same way with the appropriate `output`.
+`SchneiderOTBFan` resolves as `/Fan/0`, the default `--fan` of `chimera-dome`
+and `chimera-tel`.
 
 
 
